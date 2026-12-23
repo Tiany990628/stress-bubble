@@ -1,0 +1,38 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          unzip -o stress-bubble.zip
+          ls stress-bubble
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: stress-bubble
+        run: xcodegen generate
+      - name: Build (no signing)
+        working-directory: stress-bubble
+        run: |
+          xcodebuild -project StressBubble.xcodeproj -scheme StressBubble -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package unsigned IPA
+        working-directory: stress-bubble
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "App: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          find Payload -name '*.appex' -print || true
+          zip -r StressBubble-unsigned.ipa Payload
+          ls -lh StressBubble-unsigned.ipa
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StressBubble-unsigned-ipa
+          path: stress-bubble/StressBubble-unsigned.ipa
